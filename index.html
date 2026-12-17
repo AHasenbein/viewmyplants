@@ -21,7 +21,16 @@
   #status::before { content: ""; display: inline-block; width: .6em; height: .6em; border-radius: 50%; margin-right: .45em; background: currentColor; }
   #status.live { color: var(--live); }
   #status.off { color: var(--off); }
-  #view { aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--panel); }
+  #battery { position: absolute; top: 10px; right: 10px; display: flex; align-items: center; gap: 6px; padding: 4px 9px;
+             border-radius: 8px; background: rgb(0 0 0 / .65); color: #fff; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  #battery[hidden] { display: none; }
+  #battery svg { width: 30px; height: 15px; }
+  #level { fill: #fff; }
+  #battery.power #level { fill: #5fd068; }
+  #battery.low #level { fill: #ff6b5e; }
+  #bolt { display: none; fill: #fff; stroke: #000; stroke-width: .8; paint-order: stroke; }
+  #battery.charging #bolt { display: block; }
+  #view { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--panel); }
   #cam { display: block; width: 100%; height: 100%; object-fit: cover; transition: opacity .4s; }
   #cam:not([src]) { visibility: hidden; }
   #cam.old { opacity: .45; }
@@ -30,7 +39,12 @@
 <body>
 <main>
   <header><h1>View my plants</h1><span id="status" role="status">Connecting</span></header>
-  <div id="view"><img id="cam" alt="Live view of monstera and other houseplants on a kitchen counter"></div>
+  <div id="view"><img id="cam" alt="Live view of monstera and other houseplants on a kitchen counter">
+    <div id="battery" hidden>
+      <svg viewBox="0 0 30 15" aria-hidden="true"><rect x="1" y="1" width="25" height="13" rx="3" fill="none" stroke="#fff" stroke-width="1.5"/><rect x="27.2" y="5" width="2" height="5" rx="1" fill="#fff"/><rect id="level" x="3" y="3" width="21" height="9" rx="1.5"/><path id="bolt" d="M15 1.5 8.5 8.5H13L11.5 13.5 18.5 6.5H14Z"/></svg>
+      <span id="batteryText"></span>
+    </div>
+  </div>
 </main>
 <script>
 const FRAME = "https://desktop-v4mu4ja.taila05e7a.ts.net/frame.jpg";
@@ -44,9 +58,22 @@ function show(text, cls) {
   statusEl.className = cls;
 }
 
+const batteryEl = document.getElementById("battery"), batteryText = document.getElementById("batteryText");
+function showBattery(value) {               // "93 charging", "93 plugged" or "93 battery"
+  const m = /^(\d+) (charging|plugged|battery)$/.exec(value || "");
+  batteryEl.hidden = !m;
+  if (!m) return;
+  const pct = +m[1], state = m[2];
+  document.getElementById("level").setAttribute("width", 21 * pct / 100);
+  batteryEl.className = state === "battery" ? (pct <= 20 ? "low" : "") : state === "charging" ? "power charging" : "power";
+  const text = pct + "% " + { charging: "charging", plugged: "plugged in", battery: "on battery" }[state];
+  if (batteryText.textContent !== text) batteryText.textContent = text;
+}
+
 async function next() {
   const r = await fetch(FRAME, { cache: "no-store", signal: AbortSignal.timeout(10000) });
   if (r.status === 429) return false;      // server is at its upload limit: wait, don't call it offline
+  showBattery(r.headers.get("X-Battery"));
   if (!r.ok) throw new Error(r.status);
   const fresh = URL.createObjectURL(await r.blob());
   const old = url;
