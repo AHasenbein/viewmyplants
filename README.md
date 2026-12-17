@@ -4,6 +4,8 @@ A live camera on my plants: https://ahasenbein.github.io/viewmyplants/
 
 - `index.html` is the page, hosted on GitHub Pages. It loads a new picture up to 4 times a second and shows the laptop's battery.
 - `server/plantcam.py` runs on a Windows laptop. It reads the webcam and serves the newest picture at `http://127.0.0.1:8090/frame.jpg`.
+- `server/motion.py` spots movement and emails photos of it. Run `server/set_email.py` once to set the Gmail account (it needs an app password, saved only on the laptop).
+- `server/sign.py` fills the laptop's screen with a LIVE sign so people in the room know they're on camera.
 - [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) gives that port a public HTTPS address.
 
 ## Running the server

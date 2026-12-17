@@ -1,0 +1,4 @@
+email.json
+alerts_off
+*.log*
+__pycache__/

@@ -5,6 +5,7 @@ import ctypes, logging, os, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from logging.handlers import RotatingFileHandler
 import cv2
+import motion
 
 HOST, PORT = "127.0.0.1", 8090
 CROP = None                     # None = whole camera view, or (x1, y1, x2, y2) within the 1280x720 picture
@@ -29,6 +30,7 @@ budget, budget_at = float(MAX_BYTES_PER_SEC), time.monotonic()
 
 def grab():
     global latest
+    alerts = motion.Alerts()
     while True:
         cap = None
         try:
@@ -54,12 +56,17 @@ def grab():
                 elif CROP:
                     # Unexpected size: never publish more of the room than the crop allows.
                     raise RuntimeError(f"unexpected frame size {f.shape}")
+                view = f
                 h, w = f.shape[:2]
                 if w != OUT_WIDTH:
                     f = cv2.resize(f, (OUT_WIDTH, round(h * OUT_WIDTH / w)), interpolation=cv2.INTER_AREA)
                 ok, j = cv2.imencode(".jpg", f, [cv2.IMWRITE_JPEG_QUALITY, QUALITY])
                 if ok:
                     latest = (j.tobytes(), now)
+                    try:
+                        alerts.picture(view, latest[0])
+                    except Exception as e:      # a detector problem must never stop the stream
+                        log.info("motion error: %s", e)
             log.info("camera stopped giving frames, reopening")
         except Exception as e:
             log.info("camera error: %s", e)
